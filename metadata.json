@@ -1,0 +1,6 @@
+{
+  "name": "Student Enrollment Assistant",
+  "description": "Student Enrollment Assistant Agent powered by Google Gemini native tool calling for university program information, application status, and deadlines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
