@@ -1,4 +1,15 @@
+import re
 from typing import Any, Dict, List, Optional
+
+
+def _normalize(text: str) -> str:
+    """Lowercase text and reduce it to words separated by single spaces ("M.S. CS" -> "ms cs")."""
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower().replace(".", "")))
+
+
+def _contains_phrase(text: str, phrase: str) -> bool:
+    """Check whether phrase appears in text as whole words. Both must be normalized."""
+    return f" {phrase} " in f" {text} "
 
 
 class MockUniversityRepository:
@@ -17,7 +28,7 @@ class MockUniversityRepository:
                 "application_deadline": "January 15, 2027",
                 "document_submission_deadline": "February 1, 2027",
                 "decision_notification_date": "March 15, 2027",
-                "aliases": ["computer science", "cs", "ms cs", "ms in computer science", "master of science in computer science", "ms computer science"]
+                "aliases": ["computer science", "cs", "ms cs", "mscs", "ms in computer science", "master of science in computer science", "ms computer science"]
             },
             "MS Data Science": {
                 "program_name": "MS Data Science",
@@ -27,7 +38,7 @@ class MockUniversityRepository:
                 "application_deadline": "February 15, 2027",
                 "document_submission_deadline": "March 1, 2027",
                 "decision_notification_date": "April 15, 2027",
-                "aliases": ["data science", "ds", "ms ds", "ms in data science", "master of science in data science", "ms data science"]
+                "aliases": ["data science", "ds", "ms ds", "msds", "ms in data science", "master of science in data science", "ms data science"]
             },
             "MBA": {
                 "program_name": "MBA",
@@ -72,23 +83,22 @@ class MockUniversityRepository:
         }
 
     def find_program(self, query: str) -> Optional[Dict[str, Any]]:
-        if not query:
+        q = _normalize(query or "")
+        if not q:
             return None
-        q = query.strip().lower()
-        
-        # Direct match on key
-        for name, data in self._programs.items():
-            if name.lower() == q:
-                return data
-                
-        # Match against aliases or substring
+
+        # The query names a program, by full name or alias, possibly among other words
         for data in self._programs.values():
-            if q in data["aliases"]:
+            if any(_contains_phrase(q, alias) for alias in data["aliases"]):
                 return data
-            for alias in data["aliases"]:
-                if alias in q or q in alias:
-                    return data
-        return None
+
+        # The query is part of a name, such as "business". Skip words shared by
+        # several programs, such as "science", because the match would be a guess.
+        partial = [
+            data for data in self._programs.values()
+            if any(_contains_phrase(alias, q) for alias in data["aliases"])
+        ]
+        return partial[0] if len(partial) == 1 else None
 
     def get_all_program_names(self) -> List[str]:
         return list(self._programs.keys())
