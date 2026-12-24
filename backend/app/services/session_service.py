@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 from app.models.session import MessageRecord, SessionData
 
 
