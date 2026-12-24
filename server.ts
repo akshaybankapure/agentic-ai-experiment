@@ -373,9 +373,17 @@ function runDeterministicFallback(userMessage: string, session: SessionState) {
     };
   }
 
-  if (msgLower.includes("app-") || msgLower.includes("application status") || msgLower.includes("my status") || msgLower.includes("already applied")) {
-    const applicant_id = session.applicant_id || "APP-1042";
-    const args = { applicant_id };
+  const mentionsApplicantId = msgLower.includes("app-") || /\bapp_?\d/.test(msgLower);
+  if (mentionsApplicantId || msgLower.includes("application status") || msgLower.includes("my status") || msgLower.includes("already applied")) {
+    // Never guess an ID, because the record belongs to a specific person
+    if (!session.applicant_id) {
+      return {
+        message: "I can check that for you. Please share your applicant ID, which is APP- followed by four digits.",
+        traces,
+      };
+    }
+
+    const args = { applicant_id: session.applicant_id };
     const result = executeTool("check_application_status", args);
     traces.push({ tool: "check_application_status", arguments: args, result });
     updateSessionFromTool(session, "check_application_status", args, result);

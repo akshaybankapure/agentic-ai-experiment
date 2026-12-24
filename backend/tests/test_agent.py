@@ -39,3 +39,47 @@ def test_required_five_turn_conversation():
     # Confirm it did not ask for applicant ID again
     assert "what is your id" not in res5.message.lower()
     assert "provide your applicant id" not in res5.message.lower()
+
+
+@pytest.fixture
+def offline_agent(monkeypatch):
+    """Agent that always uses the rule-based fallback, even if an API key is configured."""
+    agent = EnrollmentAgent(sessions=SessionService())
+
+    def unavailable(**kwargs):
+        raise RuntimeError("Gemini is unavailable")
+
+    monkeypatch.setattr(agent, "_run_gemini_agent_loop", unavailable)
+    return agent
+
+
+@pytest.mark.parametrize("message", [
+    "What is my status?",
+    "Can you check my application status?",
+    "I already applied. What happens next?",
+    "My ID is APP-12, what is my status?",
+])
+def test_status_without_valid_id_asks_for_it(offline_agent, message):
+    res = offline_agent.process_message(message)
+
+    assert res.trace == []
+    assert "applicant ID" in res.message
+    assert res.session_state.applicant_id is None
+    assert res.session_state.applicant_name is None
+    assert res.session_state.application_status is None
+
+
+@pytest.mark.parametrize("reply", ["APP-1042", "app1042", "It is APP_1042"])
+def test_status_is_returned_once_id_is_given(offline_agent, reply):
+    first = offline_agent.process_message("What is my status?")
+    res = offline_agent.process_message(reply, session_id=first.session_id)
+
+    assert [t.arguments for t in res.trace] == [{"applicant_id": "APP-1042"}]
+    assert "Documents Pending" in res.message
+
+
+def test_status_for_unknown_id_is_not_found(offline_agent):
+    res = offline_agent.process_message("My ID is APP-9999. What is my status?")
+
+    assert "No application record found" in res.message
+    assert res.session_state.applicant_name is None

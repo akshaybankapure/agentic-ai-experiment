@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from app.agent.gemini_client import gemini_client
 from app.agent.prompts import build_system_prompt
@@ -200,9 +201,16 @@ class EnrollmentAgent:
             )
 
         # Check for applicant status request
-        if "app-" in msg_lower or "application status" in msg_lower or "my status" in msg_lower or "already applied" in msg_lower:
-            applicant_id = session.applicant_id or "APP-1042"
-            args = {"applicant_id": applicant_id}
+        mentions_applicant_id = "app-" in msg_lower or re.search(r"\bapp_?\d", msg_lower)
+        if mentions_applicant_id or "application status" in msg_lower or "my status" in msg_lower or "already applied" in msg_lower:
+            # Never guess an ID, because the record belongs to a specific person
+            if not session.applicant_id:
+                return (
+                    "I can check that for you. Please share your applicant ID, which is APP- followed by four digits.",
+                    traces
+                )
+
+            args = {"applicant_id": session.applicant_id}
             result = self.registry.execute("check_application_status", args)
             traces.append(ToolTrace(tool="check_application_status", arguments=args, result=result))
             self.sessions.update_from_tool_execution(session.session_id, "check_application_status", args, result)
