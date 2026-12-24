@@ -44,7 +44,7 @@ const mockPrograms: Record<string, ProgramData> = {
     application_deadline: "January 15, 2027",
     document_submission_deadline: "February 1, 2027",
     decision_notification_date: "March 15, 2027",
-    aliases: ["computer science", "cs", "ms cs", "ms in computer science", "master of science in computer science", "ms computer science"],
+    aliases: ["computer science", "cs", "ms cs", "mscs", "ms in computer science", "master of science in computer science", "ms computer science"],
   },
   "MS Data Science": {
     program_name: "MS Data Science",
@@ -54,7 +54,7 @@ const mockPrograms: Record<string, ProgramData> = {
     application_deadline: "February 15, 2027",
     document_submission_deadline: "March 1, 2027",
     decision_notification_date: "April 15, 2027",
-    aliases: ["data science", "ds", "ms ds", "ms in data science", "master of science in data science", "ms data science"],
+    aliases: ["data science", "ds", "ms ds", "msds", "ms in data science", "master of science in data science", "ms data science"],
   },
   "MBA": {
     program_name: "MBA",
@@ -98,19 +98,29 @@ const mockApplicants: Record<string, ApplicantData> = {
   },
 };
 
+// Lowercase text and reduce it to words separated by single spaces ("M.S. CS" -> "ms cs")
+function normalizeText(text: string): string {
+  return (text.toLowerCase().replace(/\./g, "").match(/[a-z0-9]+/g) || []).join(" ");
+}
+
+// Check whether phrase appears in text as whole words. Both must be normalized.
+function containsPhrase(text: string, phrase: string): boolean {
+  return ` ${text} `.includes(` ${phrase} `);
+}
+
 function findProgram(query: string): ProgramData | null {
-  if (!query) return null;
-  const q = query.trim().toLowerCase();
-  for (const [name, p] of Object.entries(mockPrograms)) {
-    if (name.toLowerCase() === q) return p;
-  }
-  for (const p of Object.values(mockPrograms)) {
-    if (p.aliases.includes(q)) return p;
-    for (const alias of p.aliases) {
-      if (alias.includes(q) || q.includes(alias)) return p;
-    }
-  }
-  return null;
+  const q = normalizeText(query || "");
+  if (!q) return null;
+  const programs = Object.values(mockPrograms);
+
+  // The query names a program, by full name or alias, possibly among other words
+  const named = programs.find((p) => p.aliases.some((alias) => containsPhrase(q, alias)));
+  if (named) return named;
+
+  // The query is part of a name, such as "business". Skip words shared by
+  // several programs, such as "science", because the match would be a guess.
+  const partial = programs.filter((p) => p.aliases.some((alias) => containsPhrase(alias, q)));
+  return partial.length === 1 ? partial[0] : null;
 }
 
 function getApplicant(id: string): ApplicantData | null {

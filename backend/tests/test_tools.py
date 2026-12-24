@@ -26,6 +26,39 @@ def test_get_program_info_invalid():
     assert "No program found" in res["message"]
 
 
+@pytest.mark.parametrize("query, expected", [
+    ("cs", "MS Computer Science"),
+    ("MSCS", "MS Computer Science"),
+    ("M.S. in Computer Science", "MS Computer Science"),
+    ("the Computer Science program", "MS Computer Science"),
+    ("computer", "MS Computer Science"),
+    ("MS-DS", "MS Data Science"),
+    ("Master of Science in Data Science", "MS Data Science"),
+    ("mba", "MBA"),
+    ("business", "MBA"),
+])
+def test_program_lookup_accepts_names_and_aliases(query, expected):
+    assert get_program_info(query)["program_name"] == expected
+    assert get_deadlines(query)["program_name"] == expected
+
+
+@pytest.mark.parametrize("query", [
+    "MS Physics",
+    "Economics",
+    "BS Mathematics",
+    "Kids Education",
+    "Political Science",
+    "science",
+    "ms",
+    "s",
+    "   ",
+    "?",
+])
+def test_program_lookup_rejects_unrelated_or_ambiguous_names(query):
+    assert get_program_info(query)["found"] is False
+    assert get_deadlines(query)["found"] is False
+
+
 def test_check_application_status_app_1042():
     res = check_application_status("APP-1042")
     assert res["found"] is True
