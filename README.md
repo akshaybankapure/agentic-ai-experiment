@@ -177,6 +177,15 @@ npm run dev
 
 The application opens at `http://localhost:3000`.
 
+To run the production build instead:
+
+```bash
+npm run build
+NODE_ENV=production npm start
+```
+
+Without `NODE_ENV=production`, `npm start` serves the frontend through the Vite development server.
+
 ### Running Tests
 
 Execute the backend automated test suite:
