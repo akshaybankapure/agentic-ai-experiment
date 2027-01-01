@@ -52,6 +52,10 @@ class SessionService:
         result: Dict[str, Any]
     ) -> None:
         session = self.get_or_create_session(session_id)
+        # Set the ID first, so a new applicant starts without the previous one's details
+        if arguments.get("applicant_id"):
+            self._set_applicant_id(session, arguments["applicant_id"])
+
         session.last_tool = tool_name
         session.relevant_tool_context[tool_name] = result
 
@@ -64,8 +68,6 @@ class SessionService:
             session.current_program = arguments["program_name"]
 
         # Update applicant context
-        if "applicant_id" in arguments:
-            session.applicant_id = arguments["applicant_id"]
         if "applicant_name" in result and result.get("found", True):
             session.applicant_name = result["applicant_name"]
         if "status" in result and result.get("found", True):
@@ -97,6 +99,16 @@ class SessionService:
             return "No prior context established in this session."
         return "\n".join(parts)
 
+    def _set_applicant_id(self, session: SessionData, applicant_id: str) -> None:
+        """Store the applicant ID and forget the previous applicant's details if it changed."""
+        new_id = applicant_id.strip().upper()
+        if new_id != session.applicant_id:
+            session.applicant_name = None
+            session.application_status = None
+            session.next_step = None
+            session.relevant_tool_context.pop("check_application_status", None)
+        session.applicant_id = new_id
+
     def _extract_entities_from_message(self, session: SessionData, message: str) -> None:
         # Check for applicant ID pattern like APP-1042 or APP1042
         match = re.search(r"\b(APP[-_]?\d{4})\b", message, re.IGNORECASE)
@@ -104,7 +116,7 @@ class SessionService:
             raw_id = match.group(1).upper()
             if "-" not in raw_id and "_" not in raw_id:
                 raw_id = f"APP-{raw_id[3:]}"
-            session.applicant_id = raw_id.replace("_", "-")
+            self._set_applicant_id(session, raw_id.replace("_", "-"))
 
 
 session_service = SessionService()
