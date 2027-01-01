@@ -83,3 +83,39 @@ def test_status_for_unknown_id_is_not_found(offline_agent):
 
     assert "No application record found" in res.message
     assert res.session_state.applicant_name is None
+
+
+@pytest.mark.parametrize("message, program, expected", [
+    ("What is the deadline for the MBA?", "MBA", "December 1, 2026"),
+    ("When is the data science application due?", "MS Data Science", "February 15, 2027"),
+    ("What is the deadline for MSDS?", "MS Data Science", "February 15, 2027"),
+    ("How much does the business program cost?", "MBA", "$54,000"),
+    ("What is the tuition for MBAs?", "MBA", "$54,000"),
+    ("What is the tuition for data science?", "MS Data Science", "$38,500"),
+])
+def test_program_named_in_message_is_used(offline_agent, message, program, expected):
+    first = offline_agent.process_message("Tell me about computer science")
+    res = offline_agent.process_message(message, session_id=first.session_id)
+
+    assert [t.arguments for t in res.trace] == [{"program_name": program}]
+    assert expected in res.message
+    assert res.session_state.current_program == program
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("What is the tuition cost?", "$54,000"),
+    ("What is the duration?", "48 credits"),
+    ("What is the deadline?", "December 1, 2026"),
+])
+def test_follow_up_uses_program_under_discussion(offline_agent, message, expected):
+    first = offline_agent.process_message("Tell me about the MBA")
+    res = offline_agent.process_message(message, session_id=first.session_id)
+
+    assert [t.arguments for t in res.trace] == [{"program_name": "MBA"}]
+    assert expected in res.message
+
+
+def test_default_program_when_none_is_known(offline_agent):
+    res = offline_agent.process_message("What is the deadline?")
+
+    assert "MS Computer Science" in res.message

@@ -357,6 +357,15 @@ CORE OPERATIONAL RULES:
 5. If a user asks a question that is NOT supported by the available tools (such as fee waivers, scholarship applications, housing, or transfer credit evaluations), clearly state that you do not have access to that information in your system and recommend contacting an enrollment counselor.
 6. Keep your responses natural, polite, helpful, and concise.`;
 
+// Pick the program named in the message, then the one under discussion, then a default
+function resolveProgramName(userMessage: string, session: SessionState): string {
+  const named = findProgram(userMessage);
+  if (named) return named.program_name;
+  const msgLower = userMessage.toLowerCase();
+  if (msgLower.includes("mba") || msgLower.includes("business")) return "MBA";
+  return session.current_program || "MS Computer Science";
+}
+
 // Deterministic fallback agent for offline or test mode
 function runDeterministicFallback(userMessage: string, session: SessionState) {
   const msgLower = userMessage.toLowerCase().trim();
@@ -406,8 +415,7 @@ function runDeterministicFallback(userMessage: string, session: SessionState) {
   }
 
   if (msgLower.includes("deadline") || msgLower.includes("when do i need to") || msgLower.includes("when will i hear") || msgLower.includes("due")) {
-    const program_name = session.current_program || "MS Computer Science";
-    const args = { program_name };
+    const args = { program_name: resolveProgramName(userMessage, session) };
     const result = executeTool("get_deadlines", args);
     traces.push({ tool: "get_deadlines", arguments: args, result });
     updateSessionFromTool(session, "get_deadlines", args, result);
@@ -422,13 +430,7 @@ function runDeterministicFallback(userMessage: string, session: SessionState) {
   }
 
   if (msgLower.includes("program") || msgLower.includes("computer science") || msgLower.includes("data science") || msgLower.includes("mba") || msgLower.includes("cost") || msgLower.includes("tuition") || msgLower.includes("duration")) {
-    let program_name = "MS Computer Science";
-    if (msgLower.includes("data science")) {
-      program_name = "MS Data Science";
-    } else if (msgLower.includes("mba") || msgLower.includes("business")) {
-      program_name = "MBA";
-    }
-    const args = { program_name };
+    const args = { program_name: resolveProgramName(userMessage, session) };
     const result = executeTool("get_program_info", args);
     traces.push({ tool: "get_program_info", arguments: args, result });
     updateSessionFromTool(session, "get_program_info", args, result);

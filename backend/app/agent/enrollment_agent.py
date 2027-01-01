@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from app.agent.gemini_client import gemini_client
 from app.agent.prompts import build_system_prompt
 from app.models.schemas import ChatResponse, SessionStateResponse, ToolTrace
+from app.repositories.mock_repository import mock_repository
 from app.services.session_service import session_service
 from app.tools.registry import tool_registry
 
@@ -181,6 +182,16 @@ class EnrollmentAgent:
                     args["applicant_id"] = session.applicant_id
         return args
 
+    def _resolve_program_name(self, user_message: str, session: Any) -> str:
+        """Pick the program named in the message, then the one under discussion, then a default."""
+        named = mock_repository.find_program(user_message)
+        if named:
+            return named["program_name"]
+        msg_lower = user_message.lower()
+        if "mba" in msg_lower or "business" in msg_lower:
+            return "MBA"
+        return session.current_program or "MS Computer Science"
+
     def _deterministic_fallback_loop(
         self,
         user_message: str,
@@ -237,8 +248,7 @@ class EnrollmentAgent:
 
         # Check for deadline query (Turn 2 behavior)
         if "deadline" in msg_lower or "when do i need to" in msg_lower or "when will i hear" in msg_lower or "due" in msg_lower:
-            program_name = session.current_program or "MS Computer Science"
-            args = {"program_name": program_name}
+            args = {"program_name": self._resolve_program_name(user_message, session)}
             result = self.registry.execute("get_deadlines", args)
             traces.append(ToolTrace(tool="get_deadlines", arguments=args, result=result))
             self.sessions.update_from_tool_execution(session.session_id, "get_deadlines", args, result)
@@ -253,14 +263,7 @@ class EnrollmentAgent:
 
         # Check for program info query (Turn 1 behavior)
         if "program" in msg_lower or "computer science" in msg_lower or "data science" in msg_lower or "mba" in msg_lower or "cost" in msg_lower or "tuition" in msg_lower or "duration" in msg_lower:
-            if "data science" in msg_lower:
-                program_name = "MS Data Science"
-            elif "mba" in msg_lower or "business" in msg_lower:
-                program_name = "MBA"
-            else:
-                program_name = "MS Computer Science"
-
-            args = {"program_name": program_name}
+            args = {"program_name": self._resolve_program_name(user_message, session)}
             result = self.registry.execute("get_program_info", args)
             traces.append(ToolTrace(tool="get_program_info", arguments=args, result=result))
             self.sessions.update_from_tool_execution(session.session_id, "get_program_info", args, result)
