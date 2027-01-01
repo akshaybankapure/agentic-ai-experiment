@@ -233,6 +233,18 @@ function getOrCreateSession(sessionId?: string): SessionState {
   return newSession;
 }
 
+// Store the applicant ID and forget the previous applicant's details if it changed
+function setApplicantId(session: SessionState, applicantId: string) {
+  const newId = applicantId.trim().toUpperCase();
+  if (newId !== session.applicant_id) {
+    session.applicant_name = undefined;
+    session.application_status = undefined;
+    session.next_step = undefined;
+    delete session.relevant_tool_context["check_application_status"];
+  }
+  session.applicant_id = newId;
+}
+
 function extractEntitiesFromMessage(session: SessionState, message: string) {
   const match = message.match(/\b(APP[-_]?\d{4})\b/i);
   if (match) {
@@ -240,7 +252,7 @@ function extractEntitiesFromMessage(session: SessionState, message: string) {
     if (!raw.includes("-") && !raw.includes("_")) {
       raw = `APP-${raw.substring(3)}`;
     }
-    session.applicant_id = raw.replace("_", "-");
+    setApplicantId(session, raw.replace("_", "-"));
   }
 }
 
@@ -250,6 +262,11 @@ function updateSessionFromTool(
   args: Record<string, any>,
   result: Record<string, any>
 ) {
+  // Set the ID first, so a new applicant starts without the previous one's details
+  if (args.applicant_id) {
+    setApplicantId(session, args.applicant_id);
+  }
+
   session.last_tool = toolName;
   session.relevant_tool_context[toolName] = result;
 
@@ -261,9 +278,6 @@ function updateSessionFromTool(
     session.current_program = args.program_name;
   }
 
-  if (args.applicant_id) {
-    session.applicant_id = args.applicant_id;
-  }
   if (result.applicant_name && result.found) {
     session.applicant_name = result.applicant_name;
   }
